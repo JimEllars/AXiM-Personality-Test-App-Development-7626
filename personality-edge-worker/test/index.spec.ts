@@ -2,10 +2,59 @@ import { describe, it, expect } from 'vitest';
 import worker from '../src/index';
 
 describe('Edge Worker', () => {
-  it('responds to OPTIONS with CORS headers', async () => {
+  it('responds to OPTIONS with no Origin by omitting Access-Control-Allow-Origin and setting Vary: Origin', async () => {
     const request = new Request('http://localhost/api/telemetry', { method: 'OPTIONS' });
     const response = await worker.fetch(request, {} as any, {} as any);
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(response.status).toBe(204);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(response.headers.get('Vary')).toBe('Origin');
+  });
+
+  it('echoes allow-listed Origin and sets Vary: Origin on OPTIONS and GET', async () => {
+    const optionsReq = new Request('http://localhost/api/telemetry', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://axim.us.com' }
+    });
+    const optionsRes = await worker.fetch(optionsReq, {} as any, {} as any);
+    expect(optionsRes.status).toBe(204);
+    expect(optionsRes.headers.get('Access-Control-Allow-Origin')).toBe('https://axim.us.com');
+    expect(optionsRes.headers.get('Vary')).toBe('Origin');
+
+    const getReq = new Request('http://localhost/api/health', {
+      method: 'GET',
+      headers: { Origin: 'https://axim.us.com' }
+    });
+    const getRes = await worker.fetch(getReq, {} as any, {} as any);
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('Access-Control-Allow-Origin')).toBe('https://axim.us.com');
+    expect(getRes.headers.get('Vary')).toBe('Origin');
+  });
+
+  it('omits Access-Control-Allow-Origin for disallowed Origin on GET /api/health and OPTIONS', async () => {
+    const getReq = new Request('http://localhost/api/health', {
+      method: 'GET',
+      headers: { Origin: 'https://evil.example' }
+    });
+    const getRes = await worker.fetch(getReq, {} as any, {} as any);
+    expect(getRes.status).toBe(200);
+    expect(getRes.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(getRes.headers.get('Vary')).toBe('Origin');
+
+    const optionsReq = new Request('http://localhost/api/telemetry', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://evil.example' }
+    });
+    const optionsRes = await worker.fetch(optionsReq, {} as any, {} as any);
+    expect(optionsRes.status).toBe(204);
+    expect(optionsRes.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(optionsRes.headers.get('Vary')).toBe('Origin');
+  });
+
+  it('omits Access-Control-Allow-Origin on GET /api/health when no Origin header is sent', async () => {
+    const request = new Request('http://localhost/api/health', { method: 'GET' });
+    const response = await worker.fetch(request, {} as any, {} as any);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 
   it('health check returns status', async () => {

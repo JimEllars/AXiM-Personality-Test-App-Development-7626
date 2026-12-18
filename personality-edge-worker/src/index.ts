@@ -9,26 +9,26 @@ export interface Env {
   AXIM_CORE_WEBHOOK_URL?: string;
 }
 
-const getCorsHeaders = (request: Request) => {
+const getCorsHeaders = (request: Request): Record<string, string> => {
   const origin = request.headers.get('Origin') || '';
 
-  // Allow localhost for dev, staging preview domains, and our production domains.
-  let allowOrigin = '*';
-  if (origin.startsWith('http://localhost:') || origin === 'https://axim.us.com' || origin === 'http://axim.us.com' || origin.endsWith('.axim.us.com') || origin.endsWith('.pages.dev') || origin.endsWith('.workers.dev')) {
-    allowOrigin = origin;
-  }
-
-  return {
-    'Access-Control-Allow-Origin': allowOrigin,
+  const headers: Record<string, string> = {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-AXiM-Client-Version',
     'Access-Control-Max-Age': '86400',
+    'Vary': 'Origin',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'accelerometer=(), camera=(), microphone=(), geolocation=()'
   };
 
+  // Allow localhost for dev, staging preview domains, and our production domains.
+  if (origin.startsWith('http://localhost:') || origin === 'https://axim.us.com' || origin === 'http://axim.us.com' || origin.endsWith('.axim.us.com') || origin.endsWith('.pages.dev') || origin.endsWith('.workers.dev')) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+
+  return headers;
 };
 
 const personalityTestPrefix = '/personalitytest';
