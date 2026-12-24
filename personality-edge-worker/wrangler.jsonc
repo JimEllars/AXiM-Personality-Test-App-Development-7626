@@ -2,6 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "axim-personality-edge-worker",
   "main": "src/index.ts",
+  "keep_vars": true,
   "workers_dev": true,
   "compatibility_date": "2026-09-05",
   "kv_namespaces": [
@@ -11,7 +12,7 @@
     },
     {
       "binding": "TELEMETRY_DB",
-      "id": "mock_id_for_telemetry_db"
+      "id": "d32d5a37b15544a18a11e61e41f3c0b2"
     }
   ],
   "vars": {
