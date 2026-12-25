@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import worker from '../src/index';
 
 describe('Edge Worker', () => {
@@ -167,6 +167,85 @@ describe('Edge Worker', () => {
     expect(getRes.status).toBe(200);
     const getData: any = await getRes.json();
     expect(getData.archetype).toBe('Explorer');
+  });
+
+  it('generates a 32-character lowercase hex shareId', async () => {
+    const request = new Request('http://localhost/api/results/share', {
+      method: 'POST',
+      body: JSON.stringify({ result: { archetype: 'Explorer', thetaScores: { O: 0.5, C: -0.1 } } }),
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const env: any = {
+      PERSONALITY_CACHE_KV: {
+        put: async () => {},
+        get: async () => null,
+      }
+    };
+    const ctx: any = { waitUntil: (p: any) => p };
+
+    const res = await worker.fetch(request, env, ctx);
+    expect(res.status).toBe(200);
+    const data: any = await res.json();
+    expect(data.shareId).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('returns different shareIds for two consecutive share creations', async () => {
+    const makeRequest = () => new Request('http://localhost/api/results/share', {
+      method: 'POST',
+      body: JSON.stringify({ result: { archetype: 'Explorer', thetaScores: { O: 0.5, C: -0.1 } } }),
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const env: any = {
+      PERSONALITY_CACHE_KV: {
+        put: async () => {},
+        get: async () => null,
+      }
+    };
+    const ctx: any = { waitUntil: (p: any) => p };
+
+    const res1 = await worker.fetch(makeRequest(), env, ctx);
+    const res2 = await worker.fetch(makeRequest(), env, ctx);
+    expect(res1.status).toBe(200);
+    expect(res2.status).toBe(200);
+    const data1: any = await res1.json();
+    const data2: any = await res2.json();
+    expect(data1.shareId).toMatch(/^[0-9a-f]{32}$/);
+    expect(data2.shareId).toMatch(/^[0-9a-f]{32}$/);
+    expect(data1.shareId).not.toBe(data2.shareId);
+  });
+
+  it('does not depend on Math.random when generating shareId', async () => {
+    const stubValue = 0.123456789;
+    const stubBase36 = stubValue.toString(36).substring(2, 15);
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(stubValue);
+    try {
+      const makeRequest = () => new Request('http://localhost/api/results/share', {
+        method: 'POST',
+        body: JSON.stringify({ result: { archetype: 'Explorer', thetaScores: { O: 0.5, C: -0.1 } } }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+      const env: any = {
+        PERSONALITY_CACHE_KV: {
+          put: async () => {},
+          get: async () => null,
+        }
+      };
+      const ctx: any = { waitUntil: (p: any) => p };
+
+      const res1 = await worker.fetch(makeRequest(), env, ctx);
+      const res2 = await worker.fetch(makeRequest(), env, ctx);
+      expect(res1.status).toBe(200);
+      expect(res2.status).toBe(200);
+      const data1: any = await res1.json();
+      const data2: any = await res2.json();
+      expect(data1.shareId).toMatch(/^[0-9a-f]{32}$/);
+      expect(data2.shareId).toMatch(/^[0-9a-f]{32}$/);
+      expect(data1.shareId).not.toContain('123456789');
+      expect(data1.shareId).not.toContain(stubBase36);
+      expect(data1.shareId).not.toBe(data2.shareId);
+    } finally {
+      randomSpy.mockRestore();
+    }
   });
 });
 
