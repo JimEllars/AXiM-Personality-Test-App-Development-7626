@@ -46,6 +46,12 @@ function proxyPersonalityTest(request: Request, origin: string): Promise<Respons
   return fetch(new Request(upstreamUrl, request));
 }
 
+function randomId(bytes = 16): string {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export default {
   async fetch(
     request: Request,
@@ -186,7 +192,7 @@ export default {
           if (env.TELEMETRY_DB) {
              ctx.waitUntil((async () => {
                  try {
-                    const batchId = Date.now().toString() + '-' + Math.random().toString(36).substring(2, 9);
+                    const batchId = `${Date.now()}-${randomId()}`;
                     await env.TELEMETRY_DB.put('telemetry_batch_' + batchId, JSON.stringify(logData), { expirationTtl: 2592000 });
                  } catch (err) {
                     console.error("Failed to write to TELEMETRY_DB KV", err);
@@ -225,7 +231,7 @@ export default {
             });
           }
 
-          const idempotencyKey = request.headers.get('x-idempotency-key') || payload.idempotencyKey || Date.now().toString() + '-' + Math.random().toString(36).substring(2, 9);
+          const idempotencyKey = request.headers.get('x-idempotency-key') || payload.idempotencyKey || `${Date.now()}-${randomId()}`;
 
           if (env.PERSONALITY_CACHE_KV) {
             ctx.waitUntil((async () => {
@@ -304,7 +310,7 @@ export default {
             }
           }
 
-          const shareId = Math.random().toString(36).substring(2, 15);
+          const shareId = randomId(16);
           if (env.PERSONALITY_CACHE_KV) {
             ctx.waitUntil(env.PERSONALITY_CACHE_KV.put(`share_${shareId}`, JSON.stringify(payload.result), { expirationTtl: 604800 })); // 7 days
           }
